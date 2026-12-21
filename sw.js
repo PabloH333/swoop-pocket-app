@@ -1,7 +1,7 @@
 // La portada guardada se puede abrir aunque la red del móvil tarde en responder.
-const cachePocket='swoop-pocket-app-v1';
+const cachePocket='swoop-pocket-app-directa-v1';
 const raiz=new URL('./',self.location.href);
-const ficheros=['index.html','app.webmanifest','icono-192.png','icono-512.png','abrir.html'].map(f=>new URL(f,raiz).href);
+const ficheros=['index.html','app.webmanifest','icono-192.png','icono-512.png','abrir.html','agenda.html'].map(f=>new URL(f,raiz).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const app=await caches.open(cachePocket);
  await app.addAll(ficheros.map(url=>new Request(url,{cache:'reload'})));
@@ -29,7 +29,7 @@ self.addEventListener('fetch',event=>{
  event.respondWith((async()=>{
    const anterior=await copia;
    if(anterior){
-     if(clave===ficheros[4])return anterior;
+     
      const pausa=new Promise(ok=>setTimeout(()=>ok(null),1100));
      return (await Promise.race([red,pausa]))||anterior;
    }
