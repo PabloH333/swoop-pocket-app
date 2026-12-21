@@ -3,7 +3,7 @@
   "short_name": "Pocket",
   "lang": "es",
   "description": "Agenda y demostraciones de Swoop Studio",
-  "start_url": "./",
+  "start_url": "./agenda.html",
   "id": "./",
   "scope": "./",
   "display": "standalone",
