@@ -1,4 +1,4 @@
-const version='fb47b64b20eb0d';
+const version='d101b17d2c0dd1';
 const nombre='swoop-pocket-vitrina-'+version;
 const raiz=new URL('./',self.location.href);
 const rutas=['index.html','app.webmanifest','icono-192.png','icono-512.png','abrir.html','agenda.html'].map(f=>new URL(f,raiz).href);
