@@ -52,7 +52,7 @@ footer a{text-underline-offset:3px}
 dialog{border:none;border-radius:24px;max-width:min(91%,460px);color:inherit;padding:28px}
 dialog h2{font-size:32px;letter-spacing:-.065em}dialog p{margin:18px 0}
 dialog::backdrop{background:#12122065;backdrop-filter:blur(6px)}
-#app{position:fixed;inset:0;display:block;width:100%;height:100%;border:0;background:white}
+#app[hidden]{display:none!important}#app:not([hidden]){position:fixed;inset:0;display:block;width:100%;height:100%;border:0;background:white}
 #volver{margin-top:18px;text-decoration:underline;text-underline-offset:4px}
 @media(max-width:800px){#inicio{max-width:470px;padding-top:calc(16px + env(safe-area-inset-top))}main{display:flex;flex-direction:column;justify-content:center;gap:23px;margin:22px 0;min-height:0}#arte{order:-1;width:100%;aspect-ratio:auto;height:clamp(135px,26svh,255px);border-radius:24px}#arte svg{width:auto;height:88%}#arte:after{bottom:8%;width:57%}h1{font-size:clamp(44px,12vw,64px)}.intro{margin:13px 0 20px;font-size:16px}.boton{min-height:54px;font-size:16px;gap:13px;padding:0 19px;margin-top:10px}#pista{margin-top:14px;font-size:13px}footer{font-size:13px}#instalar{padding:0 13px;font-size:13px}}
 @media(display-mode:standalone){#instalar{display:none}}
@@ -88,6 +88,7 @@ dialog::backdrop{background:#12122065;backdrop-filter:blur(6px)}
 <p class="intro" id="instruccion">Añade Pocket a tu pantalla de inicio y abre el icono. Después, carga tu agenda una sola vez.</p>
 <a class="boton" id="descargar" href="https://github.com/PabloH333/swoop-pocket/raw/refs/heads/main/Swoop-Pocket.html?download=1" target="_blank" rel="noopener noreferrer"><i>01</i><span>Descargar mi agenda</span><svg viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M3 16v5h18v-5"/></svg></a>
 <label class="boton azul"><i>02</i><span>Abrir archivo descargado</span><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg><input id="archivo" type="file" aria-label="Abrir archivo descargado"></label>
+<noscript>Para abrir la agenda, utiliza Safari o Chrome con JavaScript activado.</noscript>
 <p id="pista" role="status">Usa la cuenta de GitHub con acceso a tu agenda.</p>
 <button id="volver" hidden>Volver a mi agenda</button></section>
 </main>
@@ -101,7 +102,8 @@ dialog::backdrop{background:#12122065;backdrop-filter:blur(6px)}
 <script>// Solo se ejecuta la copia exacta que se ha revisado antes de publicar este lector.
 const permitidas=['6ca11a642ce075d6bdd2792a002002a2b2491c78b8430050ac6041d523f50326'];
 const el=id=>document.getElementById(id);
-let abierta=false,guardada=false;
+let abierta=false,guardada=false,intento=0;
+const ligero=location.pathname.endsWith('/abrir.html');
 function mensaje(texto,error=false){el('pista').classList.toggle('error',error);el('pista').textContent=texto}
 async function comprobar(bytes){
  const hash=await crypto.subtle.digest('SHA-256',bytes);
@@ -109,7 +111,7 @@ async function comprobar(bytes){
  if(!permitidas.includes(sello))throw Error('Elige el archivo Swoop-Pocket.html original. Si es una versión nueva, recarga la página con conexión.');
  return new TextDecoder().decode(bytes);
 }
-function memoria(bytes){
+function abrirBase(bytes){
  return new Promise((ok,fallo)=>{
   const abrir=indexedDB.open('pocket-app-archivos',1);
   abrir.onupgradeneeded=()=>abrir.result.createObjectStore('agenda');
@@ -124,6 +126,10 @@ function memoria(bytes){
   };
  });
 }
+function memoria(bytes){
+ let reloj;
+ return Promise.race([abrirBase(bytes),new Promise((_,rechazar)=>{reloj=setTimeout(()=>rechazar(Error('No responde el almacenamiento del navegador.')),4000)})]).finally(()=>clearTimeout(reloj));
+}
 function mostrar(){
  el('app').hidden=false;el('inicio').hidden=true;document.body.style.overflow='hidden';abierta=true;
 }
@@ -134,9 +140,23 @@ function ajustes(){
  mensaje(guardada?'Agenda guardada en este dispositivo.':'La agenda está abierta solo durante esta sesión.',!guardada);
 }
 function montar(html){
+ const turno=++intento;
+ mensaje('Abriendo la agenda…');
  const marco=el('app');
+ const limite=setTimeout(()=>{
+   if(turno!==intento)return;
+   intento++;
+   marco.hidden=true;
+   el('inicio').hidden=false;
+   document.body.style.overflow='';
+   el('volver').hidden=true;
+   mensaje('El navegador no ha podido mostrar la agenda. Prueba en Safari o Chrome y elige de nuevo el archivo descargado.',true);
+ },10000);
  marco.onload=()=>{
+  if(turno!==intento)return;
   const doc=marco.contentDocument;
+  if(!doc||!doc.querySelector('#lista > article, #lista .vacio'))return;
+  clearTimeout(limite);
   const enlace=doc.querySelector('footer a');
   if(enlace){
    enlace.textContent='Actualizar agenda';enlace.removeAttribute('target');enlace.href='#';
@@ -145,22 +165,23 @@ function montar(html){
   doc.documentElement.style.paddingTop='env(safe-area-inset-top)';
   doc.documentElement.style.paddingBottom='env(safe-area-inset-bottom)';
   if(!guardada)doc.getElementById('aviso').textContent='Sin almacenamiento. Tendrás que volver a abrir el archivo.';
+  mostrar();
  };
  marco.srcdoc=html;
- mostrar();
 }
 el('instalar').onclick=()=>el('ayuda').showModal();
 el('entendido').onclick=()=>el('ayuda').close();
-el('volver').onclick=mostrar;
+el('volver').onclick=()=>abierta?mostrar():recuperar();
 el('descargar').onclick=()=>mensaje('Selecciona Swoop-Pocket.html en Descargas. Si aparece un 404, inicia sesión en GitHub en ese navegador.');
 el('archivo').onchange=async e=>{
  const archivo=e.target.files[0];if(!archivo)return;
+ const turno=++intento;
  try{
   if(archivo.size>15000000)throw Error('Selecciona Swoop-Pocket.html.');
   mensaje('Comprobando tu agenda…');
   const bytes=await archivo.arrayBuffer(),html=await comprobar(bytes);
   try{await memoria(bytes);guardada=true}catch{guardada=false}
-  montar(html);
+  if(turno===intento)montar(html);
  }catch(e){mensaje(e.message||'No se ha podido abrir el archivo.',true)}
  finally{el('archivo').value=''}
 };
@@ -168,12 +189,21 @@ if(navigator.standalone||matchMedia('(display-mode:standalone)').matches){
  el('instalar').hidden=true;
  el('instruccion').textContent='Descarga tu agenda privada y abre el archivo una vez. La próxima vez entrarás directamente.';
 }
-(async()=>{
+async function recuperar(){
+ const turno=++intento;
  try{
   const bytes=await memoria();
-  if(bytes&&!abierta){const html=await comprobar(bytes);guardada=true;montar(html)}
- }catch{mensaje('No se pudo recuperar la agenda. Abre otra vez el archivo descargado.',true)}
-})();
+  if(turno!==intento)return;
+  if(bytes&&!abierta){
+   const html=await comprobar(bytes);
+   if(turno===intento){guardada=true;montar(html)}
+  }else if(!bytes&&ligero){mensaje('Aún no hay una agenda guardada. Sigue los dos pasos anteriores.');el('volver').hidden=true}
+ }catch{if(turno===intento)mensaje('No se pudo recuperar la agenda. Abre otra vez el archivo descargado.',true)}
+}
+if(ligero){
+ el('volver').textContent='Abrir una agenda ya guardada';
+ el('volver').hidden=false;
+}else recuperar();
 if('serviceWorker' in navigator){
  navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{
  el('estado').textContent='Pocket disponible sin conexión.';
