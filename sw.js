@@ -1,7 +1,7 @@
-const version='a69d3dec8add3a';
+const version='a3ce46007e643b';
 const nombre='swoop-pocket-vitrina-'+version;
 const raiz=new URL('./',self.location.href);
-const rutas=['index.html','app.webmanifest','icono-192.png','icono-512.png','abrir.html','agenda.html'].map(f=>new URL(f,raiz).href);
+const rutas=['index.html','app.webmanifest','icono-192.png','icono-512.png','abrir.html','agenda.html','kocinax.html','martonda.html','lusan.html'].map(f=>new URL(f,raiz).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const app=await caches.open(nombre);
  await Promise.all(rutas.map(async url=>{
